@@ -1,17 +1,16 @@
--- Roblox Ultra Fix Lag (Potato Mode) + Quality 1 + Lock 15 FPS + FPS UI & 3D Toggle
+-- Roblox Ultra Fix Lag V2 (Potato Mode) + Quality 1 + Lock 15 FPS + FPS UI (3D Always ON)
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local CoreGui = game:GetService("CoreGui")
 local SoundService = game:GetService("SoundService")
-local StarterGui = game:GetService("StarterGui")
 local Terrain = Workspace:FindFirstChildOfClass("Terrain")
 local UserGameSettings = UserSettings():GetService("UserGameSettings")
 local LocalPlayer = Players.LocalPlayer
 
 local TARGET_FPS = 15
-local RENDER_3D_ENABLED = false -- Mặc định TẮT 3D để giảm lag tối đa (bấm nút 3D trên góc để bật lại)
+local RENDER_3D_ENABLED = true -- Luôn bật 3D ngay khi chạy
 
 -- 1. Lock FPS ở mức 15
 local function applyFpsCap(fps)
@@ -26,7 +25,7 @@ end
 
 applyFpsCap(TARGET_FPS)
 
--- 2. Ép Graphics Quality về mức 1 & FFlags tối giản (nếu executor hỗ trợ)
+-- 2. Ép Graphics Quality về mức 1 & FFlags tối giản
 local function setLowestGraphics()
 	pcall(function()
 		UserGameSettings.SavedQualityLevel = Enum.SavedQualitySetting.QualityLevel1
@@ -49,40 +48,37 @@ end
 
 setLowestGraphics()
 
-task.spawn(function()
-	while task.wait(5) do
-		setLowestGraphics()
-		applyFpsCap(TARGET_FPS)
-	end
-end)
-
--- 3. Tắt toàn bộ Lighting & Bầu trời
-pcall(function()
-	Lighting.GlobalShadows = false
-	Lighting.FogEnd = 9e9
-	Lighting.FogStart = 9e9
-	Lighting.Brightness = 0
-	Lighting.EnvironmentDiffuseScale = 0
-	Lighting.EnvironmentSpecularScale = 0
-	Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
-	if sethiddenproperty then
-		sethiddenproperty(Lighting, "Technology", Enum.Technology.Compatibility)
-	end
-end)
-
-for _, effect in ipairs(Lighting:GetDescendants()) do
+-- 3. Tắt toàn bộ Lighting & Bầu trời (không tắt renderer để tránh trắng màn)
+local function cleanLighting()
 	pcall(function()
-		if effect:IsA("PostEffect") or effect:IsA("Clouds") then
-			effect.Enabled = false
-		elseif effect:IsA("Atmosphere") then
-			effect.Density = 0
-			effect.Haze = 0
-			effect.Glare = 0
-		elseif effect:IsA("Sky") then
-			effect:Destroy()
+		Lighting.GlobalShadows = false
+		Lighting.FogEnd = 9e9
+		Lighting.FogStart = 9e9
+		Lighting.Brightness = RENDER_3D_ENABLED and 1 or 0
+		Lighting.EnvironmentDiffuseScale = 0
+		Lighting.EnvironmentSpecularScale = 0
+		Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
+		if sethiddenproperty then
+			sethiddenproperty(Lighting, "Technology", Enum.Technology.Compatibility)
 		end
 	end)
+
+	for _, effect in ipairs(Lighting:GetDescendants()) do
+		pcall(function()
+			if effect:IsA("PostEffect") or effect:IsA("Clouds") then
+				effect.Enabled = false
+			elseif effect:IsA("Atmosphere") then
+				effect.Density = 0
+				effect.Haze = 0
+				effect.Glare = 0
+			elseif effect:IsA("Sky") then
+				effect:Destroy()
+			end
+		end)
+	end
 end
+
+cleanLighting()
 
 Lighting.DescendantAdded:Connect(function(effect)
 	task.defer(function()
@@ -100,7 +96,7 @@ Lighting.DescendantAdded:Connect(function(effect)
 	end)
 end)
 
--- 4. Tối ưu Terrain về mức 0
+-- 4. Tối ưu Terrain về mức tối giản
 if Terrain then
 	pcall(function()
 		Terrain.WaterWaveSize = 0
@@ -113,7 +109,7 @@ if Terrain then
 	end)
 end
 
--- 5. Tắt âm thanh nền giảm tải CPU audio
+-- 5. Tắt âm thanh nền
 pcall(function()
 	SoundService.RespectFilteringEnabled = true
 	for _, s in ipairs(Workspace:GetDescendants()) do
@@ -123,7 +119,7 @@ pcall(function()
 	end
 end)
 
--- 6. Xóa phụ kiện & skin người chơi khác
+-- 6. Làm gọn nhân vật người chơi khác
 local function stripCharacter(char)
 	if not char or (LocalPlayer and char == LocalPlayer.Character) then
 		return
@@ -136,6 +132,7 @@ local function stripCharacter(char)
 				item.Material = Enum.Material.SmoothPlastic
 				item.CastShadow = false
 				item.Reflectance = 0
+				item.LocalTransparencyModifier = RENDER_3D_ENABLED and 0 or 0.5
 			elseif item:IsA("Decal") or item:IsA("Texture") then
 				item.Transparency = 1
 			end
@@ -149,7 +146,7 @@ for _, plr in ipairs(Players:GetPlayers()) do
 			stripCharacter(plr.Character)
 		end
 		plr.CharacterAdded:Connect(function(char)
-			task.wait(0.5)
+			task.wait(0.4)
 			stripCharacter(char)
 		end)
 	end
@@ -158,19 +155,20 @@ end
 Players.PlayerAdded:Connect(function(plr)
 	if plr ~= LocalPlayer then
 		plr.CharacterAdded:Connect(function(char)
-			task.wait(0.5)
+			task.wait(0.4)
 			stripCharacter(char)
 		end)
 	end
 end)
 
--- 7. Tối ưu tối đa mọi vật thể trong Workspace
+-- 7. Tối ưu vật thể trong Workspace
 local function optimizeInstance(obj)
 	pcall(function()
 		if obj:IsA("BasePart") and not obj:IsA("Terrain") then
 			obj.CastShadow = false
 			obj.Material = Enum.Material.SmoothPlastic
 			obj.Reflectance = 0
+			obj.LocalTransparencyModifier = RENDER_3D_ENABLED and 0 or 0.5
 			if obj:IsA("MeshPart") then
 				obj.TextureID = ""
 				obj.RenderFidelity = Enum.RenderFidelity.Performance
@@ -191,7 +189,6 @@ local function optimizeInstance(obj)
 		elseif obj:IsA("PointLight") or obj:IsA("SpotLight") or obj:IsA("SurfaceLight") then
 			obj.Enabled = false
 		elseif obj:IsA("SurfaceGui") or obj:IsA("BillboardGui") then
-			-- Giữ lại GUI có chứa chữ (tên quái/NPC), tắt GUI trang trí
 			if not obj:FindFirstChildWhichIsA("TextLabel", true) then
 				obj.Enabled = false
 			end
@@ -201,24 +198,50 @@ local function optimizeInstance(obj)
 	end)
 end
 
-task.spawn(function()
+local function scanWorkspaceSmooth()
 	local descendants = Workspace:GetDescendants()
 	for i, v in ipairs(descendants) do
 		optimizeInstance(v)
-		if i % 800 == 0 then
+		if i % 1000 == 0 then
 			task.wait()
 		end
 	end
-end)
+end
+
+task.spawn(scanWorkspaceSmooth)
 
 Workspace.DescendantAdded:Connect(function(v)
 	task.defer(optimizeInstance, v)
 end)
 
--- 8. Áp dụng trạng thái 3D Render mặc định + UI hiển thị FPS & Nút bật/tắt 3D
-pcall(function()
-	RunService:Set3dRenderingEnabled(RENDER_3D_ENABLED)
+-- Vòng lặp giữ ổn định cấu hình mỗi 8 giây (luôn giữ 3D bật)
+task.spawn(function()
+	while task.wait(8) do
+		RENDER_3D_ENABLED = true
+		setLowestGraphics()
+		applyFpsCap(TARGET_FPS)
+		cleanLighting()
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer and plr.Character then
+				stripCharacter(plr.Character)
+			end
+		end
+	end
 end)
+
+-- 8. Giữ trạng thái 3D luôn bật + UI FPS kéo thả được
+local function applySceneDetail(detailed)
+	pcall(function()
+		Lighting.Brightness = detailed and 1 or 0
+		for _, v in ipairs(Workspace:GetDescendants()) do
+			if v:IsA("BasePart") and not v:IsA("Terrain") then
+				v.LocalTransparencyModifier = detailed and 0 or 0.5
+			end
+		end
+	end)
+end
+
+applySceneDetail(RENDER_3D_ENABLED)
 
 local function createFPSOverlay()
 	local parentGui = CoreGui
@@ -240,28 +263,6 @@ local function createFPSOverlay()
 	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screenGui.Parent = parentGui
 
-	-- Nền đen tiết kiệm GPU khi 3D:OFF
-	local blackBg = Instance.new("Frame")
-	blackBg.Name = "PowerSaveBg"
-	blackBg.Size = UDim2.new(1, 0, 1, 0)
-	blackBg.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
-	blackBg.BorderSizePixel = 0
-	blackBg.ZIndex = 1
-	blackBg.Visible = not RENDER_3D_ENABLED
-	blackBg.Parent = screenGui
-
-	local hintText = Instance.new("TextLabel")
-	hintText.Size = UDim2.new(1, 0, 0, 40)
-	hintText.Position = UDim2.new(0, 0, 0.5, -20)
-	hintText.BackgroundTransparency = 1
-	hintText.Font = Enum.Font.GothamBold
-	hintText.TextSize = 16
-	hintText.TextColor3 = Color3.fromRGB(160, 160, 170)
-	hintText.Text = "ULTRA FIX LAG: 3D RENDER ĐANG TẮT (Bấm 3D:OFF ở góc để bật lại hình)"
-	hintText.ZIndex = 2
-	hintText.Parent = blackBg
-
-	-- Khung FPS nhỏ gọn kéo thả được
 	local frame = Instance.new("Frame")
 	frame.Name = "FPSBox"
 	frame.Size = UDim2.new(0, 160, 0, 34)
@@ -300,12 +301,12 @@ local function createFPSOverlay()
 	toggleBtn.Name = "Toggle3D"
 	toggleBtn.Size = UDim2.new(0, 44, 0, 24)
 	toggleBtn.Position = UDim2.new(1, -49, 0.5, -12)
-	toggleBtn.BackgroundColor3 = RENDER_3D_ENABLED and Color3.fromRGB(40, 110, 70) or Color3.fromRGB(160, 45, 45)
+	toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 110, 70)
 	toggleBtn.BorderSizePixel = 0
 	toggleBtn.Font = Enum.Font.GothamBold
 	toggleBtn.TextSize = 11
 	toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	toggleBtn.Text = RENDER_3D_ENABLED and "3D:ON" or "3D:OFF"
+	toggleBtn.Text = "3D:ON"
 	toggleBtn.ZIndex = 11
 	toggleBtn.Parent = frame
 
@@ -314,18 +315,10 @@ local function createFPSOverlay()
 	btnCorner.Parent = toggleBtn
 
 	toggleBtn.MouseButton1Click:Connect(function()
-		RENDER_3D_ENABLED = not RENDER_3D_ENABLED
-		pcall(function()
-			RunService:Set3dRenderingEnabled(RENDER_3D_ENABLED)
-		end)
-		blackBg.Visible = not RENDER_3D_ENABLED
-		if RENDER_3D_ENABLED then
-			toggleBtn.Text = "3D:ON"
-			toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 110, 70)
-		else
-			toggleBtn.Text = "3D:OFF"
-			toggleBtn.BackgroundColor3 = Color3.fromRGB(160, 45, 45)
-		end
+		RENDER_3D_ENABLED = true
+		applySceneDetail(true)
+		toggleBtn.Text = "3D:ON"
+		toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 110, 70)
 	end)
 
 	local frames = 0
@@ -345,4 +338,4 @@ local function createFPSOverlay()
 end
 
 pcall(createFPSOverlay)
-print("[Ultra Fix Lag] Đã kích hoạt chế độ siêu nhẹ + Lock 15 FPS + Tắt 3D Render!")
+print("[Ultra Fix Lag V2] Đã kích hoạt chế độ giảm lag sâu + Lock 15 FPS + 3D luôn ON!")
