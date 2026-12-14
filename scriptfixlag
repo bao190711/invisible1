@@ -1,16 +1,19 @@
--- Roblox Ultra Fix Lag V2 (Potato Mode) + Quality 1 + Lock 15 FPS + FPS UI (3D Always ON)
+-- Roblox Ultra Fix Lag V2 (Dim Only / Zero Delete + Full Moon) + Quality 1 + Lock 15 FPS + Anti-AFK + FPS UI
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local CoreGui = game:GetService("CoreGui")
 local SoundService = game:GetService("SoundService")
+local VirtualUser = game:GetService("VirtualUser")
 local Terrain = Workspace:FindFirstChildOfClass("Terrain")
 local UserGameSettings = UserSettings():GetService("UserGameSettings")
 local LocalPlayer = Players.LocalPlayer
 
 local TARGET_FPS = 15
-local RENDER_3D_ENABLED = true -- Luôn bật 3D ngay khi chạy
+local RENDER_3D_ENABLED = true -- Luôn bật 3D
+local ANTI_AFK_ENABLED = true -- Tự động chống kick idle 20 phút
+local DIM_AMOUNT = 0.45 -- Mức làm mờ (tối đa < 0.9 để không làm biến mất vật thể/trăng)
 
 -- 1. Lock FPS ở mức 15
 local function applyFpsCap(fps)
@@ -48,16 +51,28 @@ end
 
 setLowestGraphics()
 
--- 3. Tắt toàn bộ Lighting & Bầu trời (không tắt renderer để tránh trắng màn)
-local function cleanLighting()
+-- 3. Chống kick AFK 20 phút
+if ANTI_AFK_ENABLED and LocalPlayer then
+	pcall(function()
+		LocalPlayer.Idled:Connect(function()
+			pcall(function()
+				VirtualUser:CaptureController()
+				VirtualUser:ClickButton2(Vector2.new())
+			end)
+		end)
+	end)
+end
+
+-- 4. Làm dịu ánh sáng & tắt hiệu ứng gây chói, giữ nguyên Sky & Full Moon (không xóa)
+local function dimLightingOnly()
 	pcall(function()
 		Lighting.GlobalShadows = false
 		Lighting.FogEnd = 9e9
 		Lighting.FogStart = 9e9
-		Lighting.Brightness = RENDER_3D_ENABLED and 1 or 0
+		Lighting.Brightness = 0.85
 		Lighting.EnvironmentDiffuseScale = 0
 		Lighting.EnvironmentSpecularScale = 0
-		Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
+		Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 160)
 		if sethiddenproperty then
 			sethiddenproperty(Lighting, "Technology", Enum.Technology.Compatibility)
 		end
@@ -71,14 +86,12 @@ local function cleanLighting()
 				effect.Density = 0
 				effect.Haze = 0
 				effect.Glare = 0
-			elseif effect:IsA("Sky") then
-				effect:Destroy()
 			end
 		end)
 	end
 end
 
-cleanLighting()
+dimLightingOnly()
 
 Lighting.DescendantAdded:Connect(function(effect)
 	task.defer(function()
@@ -89,27 +102,25 @@ Lighting.DescendantAdded:Connect(function(effect)
 				effect.Density = 0
 				effect.Haze = 0
 				effect.Glare = 0
-			elseif effect:IsA("Sky") then
-				effect:Destroy()
 			end
 		end)
 	end)
 end)
 
--- 4. Tối ưu Terrain về mức tối giản
+-- 5. Làm mờ nhẹ mặt nước Terrain (không xóa)
 if Terrain then
 	pcall(function()
 		Terrain.WaterWaveSize = 0
 		Terrain.WaterWaveSpeed = 0
 		Terrain.WaterReflectance = 0
-		Terrain.WaterTransparency = 1
+		Terrain.WaterTransparency = 0.7
 		if sethiddenproperty then
 			sethiddenproperty(Terrain, "Decoration", false)
 		end
 	end)
 end
 
--- 5. Tắt âm thanh nền
+-- 6. Giảm âm thanh về 0 (không xóa Sound)
 pcall(function()
 	SoundService.RespectFilteringEnabled = true
 	for _, s in ipairs(Workspace:GetDescendants()) do
@@ -119,22 +130,22 @@ pcall(function()
 	end
 end)
 
--- 6. Làm gọn nhân vật người chơi khác
-local function stripCharacter(char)
+-- 7. Làm mờ nhân vật người chơi khác (không xóa phụ kiện/skin/object)
+local function dimCharacterOnly(char)
 	if not char or (LocalPlayer and char == LocalPlayer.Character) then
 		return
 	end
 	for _, item in ipairs(char:GetDescendants()) do
 		pcall(function()
-			if item:IsA("Accessory") or item:IsA("Shirt") or item:IsA("Pants") or item:IsA("ShirtGraphic") or item:IsA("CharacterMesh") then
-				item:Destroy()
-			elseif item:IsA("BasePart") then
+			if item:IsA("BasePart") then
 				item.Material = Enum.Material.SmoothPlastic
 				item.CastShadow = false
 				item.Reflectance = 0
-				item.LocalTransparencyModifier = RENDER_3D_ENABLED and 0 or 0.5
+				item.LocalTransparencyModifier = math.max(item.LocalTransparencyModifier, DIM_AMOUNT)
 			elseif item:IsA("Decal") or item:IsA("Texture") then
-				item.Transparency = 1
+				item.Transparency = math.max(item.Transparency, 0.65)
+			elseif item:IsA("ParticleEmitter") or item:IsA("Trail") or item:IsA("Beam") then
+				item.Enabled = false
 			end
 		end)
 	end
@@ -143,11 +154,11 @@ end
 for _, plr in ipairs(Players:GetPlayers()) do
 	if plr ~= LocalPlayer then
 		if plr.Character then
-			stripCharacter(plr.Character)
+			dimCharacterOnly(plr.Character)
 		end
 		plr.CharacterAdded:Connect(function(char)
 			task.wait(0.4)
-			stripCharacter(char)
+			dimCharacterOnly(char)
 		end)
 	end
 end
@@ -156,25 +167,22 @@ Players.PlayerAdded:Connect(function(plr)
 	if plr ~= LocalPlayer then
 		plr.CharacterAdded:Connect(function(char)
 			task.wait(0.4)
-			stripCharacter(char)
+			dimCharacterOnly(char)
 		end)
 	end
 end)
 
--- 7. Tối ưu vật thể trong Workspace
-local function optimizeInstance(obj)
+-- 8. Làm mờ vật thể trong Workspace (không xóa bất kỳ object nào)
+local function dimInstanceOnly(obj)
 	pcall(function()
 		if obj:IsA("BasePart") and not obj:IsA("Terrain") then
 			obj.CastShadow = false
 			obj.Material = Enum.Material.SmoothPlastic
 			obj.Reflectance = 0
-			obj.LocalTransparencyModifier = RENDER_3D_ENABLED and 0 or 0.5
+			obj.LocalTransparencyModifier = math.max(obj.LocalTransparencyModifier, DIM_AMOUNT * 0.6)
 			if obj:IsA("MeshPart") then
-				obj.TextureID = ""
 				obj.RenderFidelity = Enum.RenderFidelity.Performance
 			end
-		elseif obj:IsA("SpecialMesh") then
-			obj.TextureId = ""
 		elseif obj:IsA("ParticleEmitter")
 			or obj:IsA("Trail")
 			or obj:IsA("Beam")
@@ -182,16 +190,10 @@ local function optimizeInstance(obj)
 			or obj:IsA("Smoke")
 			or obj:IsA("Sparkles") then
 			obj.Enabled = false
-		elseif obj:IsA("Explosion") then
-			obj.Visible = false
 		elseif obj:IsA("Decal") or obj:IsA("Texture") then
-			obj.Transparency = 1
+			obj.Transparency = math.max(obj.Transparency, 0.65)
 		elseif obj:IsA("PointLight") or obj:IsA("SpotLight") or obj:IsA("SurfaceLight") then
 			obj.Enabled = false
-		elseif obj:IsA("SurfaceGui") or obj:IsA("BillboardGui") then
-			if not obj:FindFirstChildWhichIsA("TextLabel", true) then
-				obj.Enabled = false
-			end
 		elseif obj:IsA("Sound") then
 			obj.Volume = 0
 		end
@@ -201,7 +203,7 @@ end
 local function scanWorkspaceSmooth()
 	local descendants = Workspace:GetDescendants()
 	for i, v in ipairs(descendants) do
-		optimizeInstance(v)
+		dimInstanceOnly(v)
 		if i % 1000 == 0 then
 			task.wait()
 		end
@@ -211,38 +213,25 @@ end
 task.spawn(scanWorkspaceSmooth)
 
 Workspace.DescendantAdded:Connect(function(v)
-	task.defer(optimizeInstance, v)
+	task.defer(dimInstanceOnly, v)
 end)
 
--- Vòng lặp giữ ổn định cấu hình mỗi 8 giây (luôn giữ 3D bật)
+-- Vòng lặp giữ ổn định cấu hình mỗi 8 giây
 task.spawn(function()
 	while task.wait(8) do
 		RENDER_3D_ENABLED = true
 		setLowestGraphics()
 		applyFpsCap(TARGET_FPS)
-		cleanLighting()
+		dimLightingOnly()
 		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr ~= LocalPlayer and plr.Character then
-				stripCharacter(plr.Character)
+				dimCharacterOnly(plr.Character)
 			end
 		end
 	end
 end)
 
--- 8. Giữ trạng thái 3D luôn bật + UI FPS kéo thả được
-local function applySceneDetail(detailed)
-	pcall(function()
-		Lighting.Brightness = detailed and 1 or 0
-		for _, v in ipairs(Workspace:GetDescendants()) do
-			if v:IsA("BasePart") and not v:IsA("Terrain") then
-				v.LocalTransparencyModifier = detailed and 0 or 0.5
-			end
-		end
-	end)
-end
-
-applySceneDetail(RENDER_3D_ENABLED)
-
+-- 9. Giữ 3D luôn bật + UI FPS kéo thả được
 local function createFPSOverlay()
 	local parentGui = CoreGui
 	pcall(function()
@@ -316,7 +305,7 @@ local function createFPSOverlay()
 
 	toggleBtn.MouseButton1Click:Connect(function()
 		RENDER_3D_ENABLED = true
-		applySceneDetail(true)
+		dimLightingOnly()
 		toggleBtn.Text = "3D:ON"
 		toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 110, 70)
 	end)
@@ -338,4 +327,4 @@ local function createFPSOverlay()
 end
 
 pcall(createFPSOverlay)
-print("[Ultra Fix Lag V2] Đã kích hoạt chế độ giảm lag sâu + Lock 15 FPS + 3D luôn ON!")
+print("[Ultra Fix Lag V2] Chỉ làm mờ (không xóa) + Giữ Full Moon + 3D:ON + Lock 15 FPS!")
