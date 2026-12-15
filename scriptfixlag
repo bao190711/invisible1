@@ -5,6 +5,11 @@ local RS_RUN = game:GetService("RunService");
 local CG = game:GetService("CoreGui");
 local PL_GUI = game:GetService("Players");
 
+pcall(function()
+	local ugs = UserSettings():GetService("UserGameSettings")
+	ugs.SavedQualityLevel = Enum.SavedQualitySetting.QualityLevel1
+end)
+
 local hasNativeCap = (type(setfpscap) == "function") or (type(set_fps_cap) == "function")
 
 local function applyFpsCap(fps)
@@ -20,6 +25,10 @@ local function applyFpsCap(fps)
 			setfflag("DFIntTaskSchedulerTargetFps", tostring(fps))
 		end
 	end)
+	pcall(function()
+		local ugs = UserSettings():GetService("UserGameSettings")
+		ugs.SavedQualityLevel = Enum.SavedQualitySetting.QualityLevel1
+	end)
 end
 
 applyFpsCap(TARGET_FPS)
@@ -30,7 +39,6 @@ task.spawn(function()
 	end
 end)
 
--- Dự phòng khóa FPS bằng nhịp frame nếu executor không có hàm setfpscap
 if not hasNativeCap then
 	local frameTime = 1 / TARGET_FPS
 	RS_RUN.RenderStepped:Connect(function()
@@ -39,7 +47,6 @@ if not hasNativeCap then
 	end)
 end
 
--- Tạo bảng FPS (ưu tiên gethui -> CoreGui -> PlayerGui)
 task.spawn(function()
 	local parentGui = nil
 	pcall(function()
