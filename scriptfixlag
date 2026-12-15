@@ -1,7 +1,11 @@
+_G._0xac7f = nil
 if _G._0xac7f then return end;_G._0xac7f=1;
 local TARGET_FPS = 15;
 local RS_RUN = game:GetService("RunService");
 local CG = game:GetService("CoreGui");
+local PL_GUI = game:GetService("Players");
+
+local hasNativeCap = (type(setfpscap) == "function") or (type(set_fps_cap) == "function")
 
 local function applyFpsCap(fps)
 	pcall(function()
@@ -26,13 +30,36 @@ task.spawn(function()
 	end
 end)
 
-pcall(function()
-	local parentGui = CG
+-- Dự phòng khóa FPS bằng nhịp frame nếu executor không có hàm setfpscap
+if not hasNativeCap then
+	local frameTime = 1 / TARGET_FPS
+	RS_RUN.RenderStepped:Connect(function()
+		local tStart = os.clock()
+		while (os.clock() - tStart) < frameTime do end
+	end)
+end
+
+-- Tạo bảng FPS (ưu tiên gethui -> CoreGui -> PlayerGui)
+task.spawn(function()
+	local parentGui = nil
 	pcall(function()
-		if gethui then
+		if type(gethui) == "function" then
 			parentGui = gethui()
 		end
 	end)
+	if not parentGui then
+		local ok = pcall(function()
+			local test = Instance.new("Folder")
+			test.Parent = CG
+			test:Destroy()
+			parentGui = CG
+		end)
+		if not ok then
+			local lp = PL_GUI.LocalPlayer or PL_GUI.PlayerAdded:Wait()
+			parentGui = lp:WaitForChild("PlayerGui", 10)
+		end
+	end
+	if not parentGui then return end
 
 	local old = parentGui:FindFirstChild("FPSOverlayGui")
 	if old then old:Destroy() end
@@ -41,12 +68,13 @@ pcall(function()
 	screenGui.Name = "FPSOverlayGui"
 	screenGui.ResetOnSpawn = false
 	screenGui.IgnoreGuiInset = true
+	screenGui.DisplayOrder = 999999
 	screenGui.Parent = parentGui
 
 	local frame = Instance.new("Frame")
 	frame.Name = "FPSBox"
-	frame.Size = UDim2.new(0, 110, 0, 30)
-	frame.Position = UDim2.new(0, 14, 0, 46)
+	frame.Size = UDim2.new(0, 115, 0, 32)
+	frame.Position = UDim2.new(0, 14, 0, 52)
 	frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
 	frame.BackgroundTransparency = 0.15
 	frame.BorderSizePixel = 0
