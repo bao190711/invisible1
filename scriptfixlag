@@ -40,7 +40,7 @@ if not hasNativeCap then
 	end)
 end
 
--- Hiện FPS trên màn hình
+-- Chỉ hiện số FPS (cỡ chữ to hơn)
 task.spawn(function()
 	local parentGui = nil
 	pcall(function()
@@ -62,55 +62,60 @@ task.spawn(function()
 	end
 	if not parentGui then return end
 
-	local old = parentGui:FindFirstChild("FPSOverlayGui")
-	if old then old:Destroy() end
-
-	local screenGui = Instance.new("ScreenGui")
-	screenGui.Name = "FPSOverlayGui"
-	screenGui.ResetOnSpawn = false
-	screenGui.IgnoreGuiInset = true
-	screenGui.DisplayOrder = 999999
-	screenGui.Parent = parentGui
-
-	local frame = Instance.new("Frame")
-	frame.Name = "FPSBox"
-	frame.Size = UDim2.new(0, 115, 0, 32)
-	frame.Position = UDim2.new(0, 14, 0, 52)
-	frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-	frame.BackgroundTransparency = 0.15
-	frame.BorderSizePixel = 0
-	frame.Active = true
-	frame.Draggable = true
-	frame.Parent = screenGui
-
-	local corner = Instance.new("UICner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = frame
-
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(70, 200, 120)
-	stroke.Thickness = 1
-	stroke.Parent = frame
-
-	local label = Instance.new("TextLabel")
-	label.Name = "FPSText"
-	label.Size = UDim2.new(1, 0, 1, 0)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 13
-	label.TextColor3 = Color3.fromRGB(100, 255, 140)
-	label.Text = "FPS: ..."
-	label.Parent = frame
-
+	local label = nil
 	local frames = 0
 	local lastUpdate = os.clock()
+
+	local function ensureLabel()
+		local existing = parentGui:FindFirstChild("FPSNumGui")
+		local lbl = existing and existing:FindFirstChild("FPSNum")
+		if existing and lbl then
+			existing.DisplayOrder = 999999
+			label = lbl
+			return
+		end
+		if existing then pcall(function() existing:Destroy() end) end
+
+		local screenGui = Instance.new("ScreenGui")
+		screenGui.Name = "FPSNumGui"
+		screenGui.ResetOnSpawn = false
+		screenGui.IgnoreGuiInset = true
+		screenGui.DisplayOrder = 999999
+		screenGui.Parent = parentGui
+
+		local lblNew = Instance.new("TextLabel")
+		lblNew.Name = "FPSNum"
+		lblNew.Size = UDim2.new(0, 120, 0, 32)
+		lblNew.Position = UDim2.new(0, 14, 0, 52)
+		lblNew.BackgroundTransparency = 1
+		lblNew.Font = Enum.Font.GothamBold
+		lblNew.TextSize = 20
+		lblNew.TextXAlignment = Enum.TextXAlignment.Left
+		lblNew.TextColor3 = Color3.fromRGB(100, 255, 140)
+		lblNew.TextStrokeTransparency = 0.2
+		lblNew.Text = "..."
+		lblNew.Parent = screenGui
+
+		label = lblNew
+	end
+
+	ensureLabel()
+
+	task.spawn(function()
+		while task.wait(2) do
+			ensureLabel()
+		end
+	end)
+
 	RunService.RenderStepped:Connect(function()
 		frames += 1
 		local now = os.clock()
 		local elapsed = now - lastUpdate
 		if elapsed >= 0.5 then
 			local fps = math.floor((frames / elapsed) + 0.5)
-			label.Text = string.format("FPS: %d/%d", fps, TARGET_FPS)
+			if label and label.Parent then
+				label.Text = tostring(fps)
+			end
 			frames = 0
 			lastUpdate = now
 		end
