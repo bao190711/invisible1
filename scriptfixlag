@@ -1,14 +1,11 @@
-_G._0xac7f = nil
-if _G._0xac7f then return end;_G._0xac7f=1;
-local TARGET_FPS = 15;
-local RS_RUN = game:GetService("RunService");
-local CG = game:GetService("CoreGui");
-local PL_GUI = game:GetService("Players");
-
-pcall(function()
-	local ugs = UserSettings():GetService("UserGameSettings")
-	ugs.SavedQualityLevel = Enum.SavedQualitySetting.QualityLevel1
-end)
+local TARGET_FPS = 15
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local WS = game:GetService("Workspace")
+local RS = game:GetService("ReplicatedStorage")
+local PL = Players
+local LT = game:GetService("Lighting")
 
 local hasNativeCap = (type(setfpscap) == "function") or (type(set_fps_cap) == "function")
 
@@ -25,10 +22,6 @@ local function applyFpsCap(fps)
 			setfflag("DFIntTaskSchedulerTargetFps", tostring(fps))
 		end
 	end)
-	pcall(function()
-		local ugs = UserSettings():GetService("UserGameSettings")
-		ugs.SavedQualityLevel = Enum.SavedQualitySetting.QualityLevel1
-	end)
 end
 
 applyFpsCap(TARGET_FPS)
@@ -41,12 +34,13 @@ end)
 
 if not hasNativeCap then
 	local frameTime = 1 / TARGET_FPS
-	RS_RUN.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function()
 		local tStart = os.clock()
 		while (os.clock() - tStart) < frameTime do end
 	end)
 end
 
+-- Hiện FPS trên màn hình
 task.spawn(function()
 	local parentGui = nil
 	pcall(function()
@@ -57,12 +51,12 @@ task.spawn(function()
 	if not parentGui then
 		local ok = pcall(function()
 			local test = Instance.new("Folder")
-			test.Parent = CG
+			test.Parent = CoreGui
 			test:Destroy()
-			parentGui = CG
+			parentGui = CoreGui
 		end)
 		if not ok then
-			local lp = PL_GUI.LocalPlayer or PL_GUI.PlayerAdded:Wait()
+			local lp = Players.LocalPlayer or Players.PlayerAdded:Wait()
 			parentGui = lp:WaitForChild("PlayerGui", 10)
 		end
 	end
@@ -87,10 +81,9 @@ task.spawn(function()
 	frame.BorderSizePixel = 0
 	frame.Active = true
 	frame.Draggable = true
-	frame.ZIndex = 10
 	frame.Parent = screenGui
 
-	local corner = Instance.new("UICorner")
+	local corner = Instance.new("UICner")
 	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = frame
 
@@ -107,12 +100,11 @@ task.spawn(function()
 	label.TextSize = 13
 	label.TextColor3 = Color3.fromRGB(100, 255, 140)
 	label.Text = "FPS: ..."
-	label.ZIndex = 11
 	label.Parent = frame
 
 	local frames = 0
 	local lastUpdate = os.clock()
-	RS_RUN.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function()
 		frames += 1
 		local now = os.clock()
 		local elapsed = now - lastUpdate
@@ -125,4 +117,240 @@ task.spawn(function()
 	end)
 end)
 
-local t0=os.clock();while not game:IsLoaded() and (os.clock()-t0)<25 do task.wait(0.25) end;local WS=game:GetService("Workspace");local RS=game:GetService("ReplicatedStorage");local PL=game:GetService("Players");local LT=game:GetService("Lighting");pcall(function() local r=settings():GetService("RenderSettings");r.QualityLevel=Enum.QualityLevel.Level01;pcall(function() r.MeshPartDetailLevel=Enum.MeshPartDetailLevel.Level01 end) end);pcall(function() LT.GlobalShadows=false;LT.FogEnd=9e9;LT.Brightness=1;if type(sethiddenproperty)=="function" then pcall(sethiddenproperty,LT,"Technology",Enum.Technology.Compatibility) end;for _,v in ipairs(LT:GetChildren()) do if v:IsA("PostEffect") then pcall(function() v.Enabled=false end) elseif v:IsA("Clouds") then pcall(function() v.Enabled=false end) elseif v:IsA("Atmosphere") then pcall(function() v.Density=0;v.Haze=0 end) end end end);pcall(function() local T=WS:FindFirstChildOfClass("Terrain");if T then T.WaterWaveSize=0;T.WaterWaveSpeed=0;T.WaterReflectance=0;T.WaterTransparency=0;pcall(function() T.Decoration=false end) end end);pcall(function() local u=RS:FindFirstChild("Util");local cm=u and u:FindFirstChild("CameraShaker");if cm then local cs=require(cm);if cs and type(cs.Stop)=="function" then cs:Stop() end end end);pcall(function() local ef=RS:FindFirstChild("Effect");local ct=ef and ef:FindFirstChild("Container");if ct then for _,nm in ipairs({"Death","Respawn"}) do local c=ct:FindFirstChild(nm);if c then pcall(function() c:Destroy() end) end end end end);local function isFx(o) return o:IsA("ParticleEmitter") or o:IsA("Trail") or o:IsA("Beam") or o:IsA("Fire") or o:IsA("Smoke") or o:IsA("Sparkles") or o:IsA("Explosion") or o:IsA("PointLight") or o:IsA("SpotLight") or o:IsA("SurfaceLight") end;local function killFx(o) if o:IsA("Explosion") then pcall(function() o.BlastPressure=0;o.BlastRadius=0;o.Visible=false;o:Destroy() end) else pcall(function() o.Enabled=false;o:Destroy() end) end end;local function hasKeep(o) return o:IsA("SpawnLocation") or o:IsA("Seat") or o:IsA("VehicleSeat") or o:IsA("Terrain") or o:FindFirstChildWhichIsA("Humanoid")~=nil or o:FindFirstChildWhichIsA("ProximityPrompt")~=nil or o:FindFirstChildWhichIsA("ClickDetector")~=nil or o:FindFirstChildWhichIsA("TouchTransmitter")~=nil end;local function inMap(o) local m=WS:FindFirstChild("Map");return m~=nil and o.Parent~=m and o:IsDescendantOf(m) end;local function isMyChar(o) local lp=PL.LocalPlayer;return lp~=nil and lp.Character~=nil and o:IsDescendantOf(lp.Character) end;local PROPS={"tree","leaf","leaves","bush","grass","flower","vine","boulder","pebble","fence","lamp","barrel","crate","decor","foliage","plant","shrub","stump","palm","cactus","coral","seaweed"};local function isPropName(nm) local lo=string.lower(nm);for _,p in ipairs(PROPS) do if string.find(lo,p,1,true) then return true end end;return false end;local function isSmallModel(o) local ok,_,sz=pcall(o.GetBoundingBox,o);return ok and sz~=nil and sz.X<80 and sz.Z<80 end;local function hasDeepKeep(o) return o:FindFirstChildWhichIsA("Humanoid",true)~=nil or o:FindFirstChildWhichIsA("ProximityPrompt",true)~=nil or o:FindFirstChildWhichIsA("ClickDetector",true)~=nil or o:FindFirstChildWhichIsA("TouchTransmitter",true)~=nil or o:FindFirstChildWhichIsA("SpawnLocation",true)~=nil or o:FindFirstChildWhichIsA("Seat",true)~=nil end;local function cleanObj(o) if not o or not o.Parent then return end;if isFx(o) then killFx(o);return end;if o:IsA("Decal") or o:IsA("Texture") or o:IsA("SurfaceAppearance") then if not isMyChar(o) then pcall(function() o:Destroy() end) end;return end;if o:IsA("Sound") then pcall(function() o.Volume=0 end);return end;if o:IsA("SpecialMesh") then pcall(function() o.TextureId="" end);return end;if o:IsA("Accessory") or o:IsA("Shirt") or o:IsA("Pants") or o:IsA("ShirtGraphic") or o:IsA("CharacterMesh") then if not isMyChar(o) then pcall(function() o:Destroy() end) end;return end;if o:IsA("Model") and inMap(o) and isPropName(o.Name) and isSmallModel(o) and not hasDeepKeep(o) then pcall(function() o:Destroy() end);return end;if o:IsA("BasePart") then if inMap(o) and not hasKeep(o) then local bigFloor=(o.Size.X>=40 and o.Size.Z>=40);if (not bigFloor) and ((not o.CanCollide) or isPropName(o.Name)) then pcall(function() o:Destroy() end);return end;end;pcall(function() o.Material=Enum.Material.SmoothPlastic;o.Reflectance=0;o.CastShadow=false;if o:IsA("MeshPart") then o.TextureID="" end end) end;end;local q,qh,qt,dr={},1,0,false;local function drain() if dr then return end;dr=true;task.spawn(function() while qh<=qt do local b=0;while qh<=qt and b<40 do local x=q[qh];q[qh]=nil;qh=qh+1;b=b+1;cleanObj(x) end;task.wait(0.05) end;qh,qt,dr=1,0,false end) end;local function want(d) if isFx(d) then return true end;if d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance") or d:IsA("BasePart") or d:IsA("SpecialMesh") or d:IsA("Sound") then return true end;if d:IsA("Model") or d:IsA("Accessory") or d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("CharacterMesh") then return true end;return false end;local function skipTree(node) local p=node.Parent;if p and p.Name=="_WorldOrigin" and (node.Name=="Locations" or node.Name=="EnemySpawns") then return true end;return false end;local function inProtectedOrigin(o) local wo=WS:FindFirstChild("_WorldOrigin");if not wo then return false end;local l1=wo:FindFirstChild("Locations");if l1 and (o==l1 or o:IsDescendantOf(l1)) then return true end;local l2=wo:FindFirstChild("EnemySpawns");if l2 and (o==l2 or o:IsDescendantOf(l2)) then return true end;return false end;WS.DescendantAdded:Connect(function(d) if d and want(d) and not inProtectedOrigin(d) and (qt-qh)<200 then qt=qt+1;q[qt]=d;drain() end end);local function bfsClean(root,fxOnly) if not root then return end;local bfs={root};local h,t,ops=1,1,0;while h<=t do local nd=bfs[h];bfs[h]=nil;h=h+1;if nd and nd.Parent and not skipTree(nd) then local ok,kids=pcall(nd.GetChildren,nd);if ok and kids then for i=1,#kids do local c=kids[i];if c and c.Parent and not skipTree(c) then if fxOnly then if isFx(c) then killFx(c) end else cleanObj(c) end;if c.Parent then t=t+1;bfs[t]=c end;ops=ops+1;if ops>=60 then ops=0;task.wait(0.03) end end end end end end end;task.spawn(function() pcall(function() local ef=RS:FindFirstChild("Effect");local ct=ef and ef:FindFirstChild("Container");if ct then bfsClean(ct,true) end;bfsClean(WS,false) end) end);
+-- Phần tối ưu hiệu năng
+if _G._0xac7f then return end
+_G._0xac7f = 1
+
+local t0 = os.clock()
+while not game:IsLoaded() and (os.clock() - t0) < 25 do
+	task.wait(0.25)
+end
+
+pcall(function()
+	local r = settings():GetService("RenderSettings")
+	r.QualityLevel = Enum.QualityLevel.Level01
+	pcall(function() r.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level01 end)
+end)
+
+pcall(function()
+	LT.GlobalShadows = false
+	LT.FogEnd = 9e9
+	LT.Brightness = 1
+	if type(sethiddenproperty) == "function" then
+		pcall(sethiddenproperty, LT, "Technology", Enum.Technology.Compatibility)
+	end
+	for _, v in ipairs(LT:GetChildren()) do
+		if v:IsA("PostEffect") then
+			pcall(function() v.Enabled = false end)
+		elseif v:IsA("Clouds") then
+			pcall(function() v.Enabled = false end)
+		elseif v:IsA("Atmosphere") then
+			pcall(function() v.Density = 0; v.Haze = 0 end)
+		end
+	end
+end)
+
+pcall(function()
+	local T = WS:FindFirstChildOfClass("Terrain")
+	if T then
+		T.WaterWaveSize = 0
+		T.WaterWaveSpeed = 0
+		T.WaterReflectance = 0
+		T.WaterTransparency = 0
+		pcall(function() T.Decoration = false end)
+	end
+end)
+
+pcall(function()
+	local u = RS:FindFirstChild("Util")
+	local cm = u and u:FindFirstChild("CameraShaker")
+	if cm then
+		local cs = require(cm)
+		if cs and type(cs.Stop) == "function" then cs:Stop() end
+	end
+end)
+
+pcall(function()
+	local ef = RS:FindFirstChild("Effect")
+	local ct = ef and ef:FindFirstChild("Container")
+	if ct then
+		for _, nm in ipairs({ "Death", "Respawn" }) do
+			local c = ct:FindFirstChild(nm)
+			if c then pcall(function() c:Destroy() end) end
+		end
+	end
+end)
+
+local function isFx(o)
+	return o:IsA("ParticleEmitter") or o:IsA("Trail") or o:IsA("Beam") or o:IsA("Fire") or o:IsA("Smoke") or o:IsA("Sparkles") or o:IsA("Explosion") or o:IsA("PointLight") or o:IsA("SpotLight") or o:IsA("SurfaceLight")
+end
+
+local function killFx(o)
+	if o:IsA("Explosion") then
+		pcall(function() o.BlastPressure = 0; o.BlastRadius = 0; o.Visible = false; o:Destroy() end)
+	else
+		pcall(function() o.Enabled = false; o:Destroy() end)
+	end
+end
+
+local function hasKeep(o)
+	return o:IsA("SpawnLocation") or o:IsA("Seat") or o:IsA("VehicleSeat") or o:IsA("Terrain") or o:FindFirstChildWhichIsA("Humanoid") ~= nil or o:FindFirstChildWhichIsA("ProximityPrompt") ~= nil or o:FindFirstChildWhichIsA("ClickDetector") ~= nil or o:FindFirstChildWhichIsA("TouchTransmitter") ~= nil
+end
+
+local function inMap(o)
+	local m = WS:FindFirstChild("Map")
+	return m ~= nil and o.Parent ~= m and o:IsDescendantOf(m)
+end
+
+local function isMyChar(o)
+	local lp = PL.LocalPlayer
+	return lp ~= nil and lp.Character ~= nil and o:IsDescendantOf(lp.Character)
+end
+
+local PROPS = { "tree", "leaf", "leaves", "bush", "grass", "flower", "vine", "boulder", "pebble", "fence", "lamp", "barrel", "crate", "decor", "foliage", "plant", "shrub", "stump", "palm", "cactus", "coral", "seaweed" }
+
+local function isPropName(nm)
+	local lo = string.lower(nm)
+	for _, p in ipairs(PROPS) do
+		if string.find(lo, p, 1, true) then return true end
+	end
+	return false
+end
+
+local function isSmallModel(o)
+	local ok, _, sz = pcall(o.GetBoundingBox, o)
+	return ok and sz ~= nil and sz.X < 80 and sz.Z < 80
+end
+
+local function hasDeepKeep(o)
+	return o:FindFirstChildWhichIsA("Humanoid", true) ~= nil or o:FindFirstChildWhichIsA("ProximityPrompt", true) ~= nil or o:FindFirstChildWhichIsA("ClickDetector", true) ~= nil or o:FindFirstChildWhichIsA("TouchTransmitter", true) ~= nil or o:FindFirstChildWhichIsA("SpawnLocation", true) ~= nil or o:FindFirstChildWhichIsA("Seat", true) ~= nil
+end
+
+local function cleanObj(o)
+	if not o or not o.Parent then return end
+	if isFx(o) then killFx(o); return end
+	if o:IsA("Decal") or o:IsA("Texture") or o:IsA("SurfaceAppearance") then
+		if not isMyChar(o) then pcall(function() o:Destroy() end) end
+		return
+	end
+	if o:IsA("Sound") then pcall(function() o.Volume = 0 end); return end
+	if o:IsA("SpecialMesh") then pcall(function() o.TextureId = "" end); return end
+	if o:IsA("Accessory") or o:IsA("Shirt") or o:IsA("Pants") or o:IsA("ShirtGraphic") or o:IsA("CharacterMesh") then
+		if not isMyChar(o) then pcall(function() o:Destroy() end) end
+		return
+	end
+	if o:IsA("Model") and inMap(o) and isPropName(o.Name) and isSmallModel(o) and not hasDeepKeep(o) then
+		pcall(function() o:Destroy() end)
+		return
+	end
+	if o:IsA("BasePart") then
+		if inMap(o) and not hasKeep(o) then
+			local bigFloor = (o.Size.X >= 40 and o.Size.Z >= 40)
+			if (not bigFloor) and ((not o.CanCollide) or isPropName(o.Name)) then
+				pcall(function() o:Destroy() end)
+				return
+			end
+		end
+		pcall(function()
+			o.Material = Enum.Material.SmoothPlastic
+			o.Reflectance = 0
+			o.CastShadow = false
+			if o:IsA("MeshPart") then o.TextureID = "" end
+		end)
+	end
+end
+
+local q, qh, qt, dr = {}, 1, 0, false
+local function drain()
+	if dr then return end
+	dr = true
+	task.spawn(function()
+		while qh <= qt do
+			local b = 0
+			while qh <= qt and b < 40 do
+				local x = q[qh]
+				q[qh] = nil
+				qh = qh + 1
+				b = b + 1
+				cleanObj(x)
+			end
+			task.wait(0.05)
+		end
+		qh, qt, dr = 1, 0, false
+	end)
+end
+
+local function want(d)
+	if isFx(d) then return true end
+	if d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance") or d:IsA("BasePart") or d:IsA("SpecialMesh") or d:IsA("Sound") then return true end
+	if d:IsA("Model") or d:IsA("Accessory") or d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("CharacterMesh") then return true end
+	return false
+end
+
+local function skipTree(node)
+	local p = node.Parent
+	if p and p.Name == "_WorldOrigin" and (node.Name == "Locations" or node.Name == "EnemySpawns") then return true end
+	return false
+end
+
+local function inProtectedOrigin(o)
+	local wo = WS:FindFirstChild("_WorldOrigin")
+	if not wo then return false end
+	local l1 = wo:FindFirstChild("Locations")
+	if l1 and (o == l1 or o:IsDescendantOf(l1)) then return true end
+	local l2 = wo:FindFirstChild("EnemySpawns")
+	if l2 and (o == l2 or o:IsDescendantOf(l2)) then return true end
+	return false
+end
+
+WS.DescendantAdded:Connect(function(d)
+	if d and want(d) and not inProtectedOrigin(d) and (qt - qh) < 200 then
+		qt = qt + 1
+		q[qt] = d
+		drain()
+	end
+end)
+
+local function bfsClean(root, fxOnly)
+	if not root then return end
+	local bfs = { root }
+	local h, t, ops = 1, 1, 0
+	while h <= t do
+		local nd = bfs[h]
+		bfs[h] = nil
+		h = h + 1
+		if nd and nd.Parent and not skipTree(nd) then
+			local ok, kids = pcall(nd.GetChildren, nd)
+			if ok and kids then
+				for i = 1, #kids do
+					local c = kids[i]
+					if c and c.Parent and not skipTree(c) then
+						if fxOnly then
+							if isFx(c) then killFx(c) end
+						else
+							cleanObj(c)
+						end
+						if c.Parent then
+							t = t + 1
+							bfs[t] = c
+						end
+						ops = ops + 1
+						if ops >= 60 then
+							ops = 0
+							task.wait(0.03)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+task.spawn(function()
+	pcall(function()
+		local ef = RS:FindFirstChild("Effect")
+		local ct = ef and ef:FindFirstChild("Container")
+		if ct then bfsClean(ct, true) end
+		bfsClean(WS, false)
+	end)
+end)
